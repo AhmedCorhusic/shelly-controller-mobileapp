@@ -7,6 +7,12 @@ import kotlinx.coroutines.withContext
 class ShellyDAO {
     private val TAG = "ShellyDAO"
 
+    private fun hostIdFor(host: Int): String = when (host) {
+        3 -> BuildConfig.ID_HOST2
+        4 -> BuildConfig.ID_HOST3
+        else -> BuildConfig.ID_HOST1
+    }
+
     suspend fun getLocalCurrentPos(host: Int): Int {
         return withContext(Dispatchers.IO) {
             try {
@@ -62,19 +68,14 @@ class ShellyDAO {
     suspend fun getCloudCurrentPos(host: Int): Int {
         return withContext(Dispatchers.IO) {
             try {
-                var hostID = BuildConfig.ID_HOST1
-                if (host == 3)
-                    hostID = BuildConfig.ID_HOST2
-                if (host == 4)
-                    hostID = BuildConfig.ID_HOST3
-
-                val response = ApiAdapter.retrofit.getCloudStatus(hostID)
+                val hostId = hostIdFor(host)
+                val response = ApiAdapter.retrofit.getCloudStatusV2(
+                    body = CloudGetRequest(ids = listOf(hostId), select = listOf("status"))
+                )
 
                 if (response.isSuccessful) {
-                    val cloudStatusResponse: CloudStatusResponse? = response.body()
-                    val currentPos = cloudStatusResponse?.data?.deviceStatus?.cover0?.currentPos
-
-                    if (cloudStatusResponse != null) {
+                    val currentPos = response.body()?.firstOrNull()?.status?.cover0?.currentPos
+                    if (currentPos != null) {
                         Log.d(TAG, "Request succeeded. Current position: $currentPos")
                         currentPos
                     } else {
@@ -89,31 +90,30 @@ class ShellyDAO {
             } catch (e: Exception) {
                 Log.e(TAG, "Network request failed", e)
                 -1
-            }!!
+            }
         }
     }
 
     suspend fun controlCloudRollers(host: Int, go: String, rollerPos: Int): String {
         return withContext(Dispatchers.IO) {
             try {
-                var hostID = BuildConfig.ID_HOST1
-                if (host == 3)
-                    hostID = BuildConfig.ID_HOST2
-                if (host == 4)
-                    hostID = BuildConfig.ID_HOST3
-
-                val response = ApiAdapter.retrofit.controlCloudRollers(hostID, rollerPos)
+                val hostId = hostIdFor(host)
+                val targetPosition: Any = when (go) {
+                    "open" -> "open"
+                    "close" -> "close"
+                    else -> rollerPos
+                }
+                val response = ApiAdapter.retrofit.controlCloudRollersV2(
+                    body = CloudSetCoverRequest(
+                        id = hostId,
+                        channel = 0,
+                        position = targetPosition
+                    )
+                )
 
                 if (response.isSuccessful) {
-                    val cloudControlResponse = response.body()
-
-                    if (cloudControlResponse != null) {
-                        Log.d(TAG, "Request succeeded")
-                        "Success"
-                    } else {
-                        Log.w(TAG, "Request successful but response body is null.")
-                        "Success, but no data"
-                    }
+                    Log.d(TAG, "Request succeeded")
+                    "Success"
                 } else {
                     val errorBody = response.errorBody()?.string()
                     Log.e(TAG, "Request not successful. Code: ${response.code()}, Error: $errorBody")
@@ -125,5 +125,4 @@ class ShellyDAO {
             }
         }
     }
-
 }

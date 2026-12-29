@@ -1,12 +1,12 @@
 package ba.ahmed.shelly_controller_mobileapp
 
+import com.google.gson.JsonObject
 import retrofit2.Response
+import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
-import retrofit2.http.Url
 import retrofit2.http.Query
-import retrofit2.http.FormUrlEncoded
-import retrofit2.http.Field
+import retrofit2.http.Url
 
 interface Api {
 
@@ -22,17 +22,15 @@ interface Api {
         @Query("roller_pos") rollerPos: Int
     ): Response<LocalControlResponse>
 
-    @GET("device/status")
-    suspend fun getCloudStatus(
-        @Query("id") id: String,
-        @Query("auth_key") authKey: String = BuildConfig.CLOUD_API_KEY
-    ): Response<CloudStatusResponse>
+    @POST("v2/devices/api/get")
+    suspend fun getCloudStatusV2(
+        @Query("auth_key") authKey: String = BuildConfig.CLOUD_API_KEY,
+        @Body body: CloudGetRequest
+    ): Response<List<CloudDeviceStateV2>>
 
-    @FormUrlEncoded
-    @POST("/device/relay/roller/control")
-    suspend fun controlCloudRollers(
-        @Field("id") id: String,
-        @Field("pos") pos: Int,
-        @Field("auth_key") authKey: String = BuildConfig.CLOUD_API_KEY
-    ): Response<CloudControlResponse>
+    @POST("v2/devices/api/set/cover")
+    suspend fun controlCloudRollersV2(
+        @Query("auth_key") authKey: String = BuildConfig.CLOUD_API_KEY,
+        @Body body: CloudSetCoverRequest
+    ): Response<JsonObject>
 }
